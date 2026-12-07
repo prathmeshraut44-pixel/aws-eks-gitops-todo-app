@@ -1,4 +1,4 @@
-// App.js File
+
 import React, { Component } from "react";
 import "bootstrap/dist/css/bootstrap.css";
 import Container from "react-bootstrap/Container";
@@ -8,73 +8,134 @@ import Button from "react-bootstrap/Button";
 import InputGroup from "react-bootstrap/InputGroup";
 import FormControl from "react-bootstrap/FormControl";
 import ListGroup from "react-bootstrap/ListGroup";
-  
+
+const API_URL = "http://localhost:5000";
+
 class App extends Component {
     constructor(props) {
         super(props);
-  
-        // Setting up state
+
         this.state = {
             userInput: "",
             list: [],
+            loading: true,
+            error: ""
         };
     }
-  
-    // Set a user input value
-    updateInput(value) {
-        this.setState({
-            userInput: value,
-        });
-    }
-  
-    // Add item if user input in not empty
-    addItem() {
-        if (this.state.userInput !== "") {
-            const userInput = {
-                // Add a random id which is used to delete
-                id: Math.random(),
-  
-                // Add a user value to list
-                value: this.state.userInput,
-            };
-  
-            // Update list
-            const list = [...this.state.list];
-            list.push(userInput);
-  
-            // reset state
+
+    // Load tasks from DynamoDB through backend
+    async componentDidMount() {
+        try {
+            const response = await fetch(`${API_URL}/tasks`);
+
+            if (!response.ok) {
+                throw new Error("Unable to load tasks");
+            }
+
+            const tasks = await response.json();
+
             this.setState({
-                list,
-                userInput: "",
+                list: tasks,
+                loading: false
+            });
+        } catch (error) {
+            this.setState({
+                error: error.message,
+                loading: false
             });
         }
     }
-  
-    // Function to delete item from list use id to delete
-    deleteItem(key) {
-        const list = [...this.state.list];
-  
-        // Filter values and leave value which we need to delete
-        const updateList = list.filter((item) => item.id !== key);
-  
-        // Update list in state
-        this.setState({
-            list: updateList,
-        });
+
+    updateInput(value) {
+        this.setState({ userInput: value });
     }
-  
-    editItem = (index) => {
-      const todos = [...this.state.list];
-      const editedTodo = prompt('Edit the todo:');
-      if (editedTodo !== null && editedTodo.trim() !== '') {
-        let updatedTodos = [...todos]
-        updatedTodos[index].value= editedTodo
-        this.setState({
-          list: updatedTodos,
-      });
-      }
+
+    // Add task
+    async addItem() {
+        const title = this.state.userInput.trim();
+
+        if (!title) return;
+
+        try {
+            const response = await fetch(`${API_URL}/tasks`, {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify({ title })
+            });
+
+            if (!response.ok) {
+                throw new Error("Unable to add task");
+            }
+
+            const newTask = await response.json();
+
+            this.setState((prevState) => ({
+                list: [...prevState.list, newTask],
+                userInput: "",
+                error: ""
+            }));
+        } catch (error) {
+            this.setState({ error: error.message });
+        }
     }
-  
+
+    // Delete task
+    async deleteItem(id) {
+        try {
+            const response = await fetch(`${API_URL}/tasks/${id}`, {
+                method: "DELETE"
+            });
+
+            if (!response.ok) {
+                throw new Error("Unable to delete task");
+            }
+
+            this.setState((prevState) => ({
+                list: prevState.list.filter((item) => item.id !== id),
+                error: ""
+            }));
+        } catch (error) {
+            this.setState({ error: error.message });
+        }
+    }
+
+    // Edit task
+    async editItem(item) {
+        const editedTodo = prompt("Edit the todo:", item.title);
+
+        if (editedTodo === null || !editedTodo.trim()) return;
+
+        try {
+            const response = await fetch(`${API_URL}/tasks/${item.id}`, {
+                method: "PUT",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify({
+                    title: editedTodo.trim(),
+                    completed: item.completed
+                })
+            });
+
+            if (!response.ok) {
+                throw new Error("Unable to update task");
+            }
+
+            const updatedTask = await response.json();
+
+            this.setState((prevState) => ({
+                list: prevState.list.map((task) =>
+                    task.id === item.id ? updatedTask : task
+                ),
+                error: ""
+            }));
+        } catch (error) {
+            this.setState({ error: error.message });
+        }
+    }
+
     render() {
         return (
             <Container>
@@ -84,68 +145,87 @@ class App extends Component {
                         justifyContent: "center",
                         alignItems: "center",
                         fontSize: "3rem",
-                        fontWeight: "bolder",
+                        fontWeight: "bolder"
                     }}
                 >
                     10WeeksofCloudOps - TODO LIST
                 </Row>
-  
+
                 <hr />
+
                 <Row>
                     <Col md={{ span: 5, offset: 4 }}>
                         <InputGroup className="mb-3">
                             <FormControl
-                                placeholder="add item . . . "
+                                placeholder="add item . . ."
                                 size="lg"
                                 value={this.state.userInput}
                                 onChange={(item) =>
                                     this.updateInput(item.target.value)
                                 }
-                                aria-label="add something"
-                                aria-describedby="basic-addon2"
+                                onKeyDown={(event) => {
+                                    if (event.key === "Enter") {
+                                        this.addItem();
+                                    }
+                                }}
                             />
-                            <InputGroup>
-                                <Button
-                                    variant="dark"
-                                    className="mt-2"
-                                    onClick={() => this.addItem()}
-                                >
-                                    ADD
-                                </Button>
-                            </InputGroup>
+
+                            <Button
+                                variant="dark"
+                                onClick={() => this.addItem()}
+                            >
+                                ADD
+                            </Button>
                         </InputGroup>
                     </Col>
                 </Row>
+
                 <Row>
                     <Col md={{ span: 5, offset: 4 }}>
+                        {this.state.loading && <p>Loading tasks...</p>}
+
+                        {this.state.error && (
+                            <p className="text-danger">{this.state.error}</p>
+                        )}
+
                         <ListGroup>
-                            {/* map over and print items */}
-                            {this.state.list.map((item, index) => {
-                                return (
-                                  <div key = {index} > 
-                                    <ListGroup.Item
-                                        variant="dark"
-                                        action
-                                        style={{display:"flex",
-                                                justifyContent:'space-between'
-                                      }}
-                                    >
-                                        {item.value}
-                                        <span>
-                                        <Button style={{marginRight:"10px"}}
-                                        variant = "light"
-                                        onClick={() => this.deleteItem(item.id)}>
-                                          Delete
+                            {this.state.list.map((item) => (
+                                <ListGroup.Item
+                                    key={item.id}
+                                    variant="dark"
+                                    style={{
+                                        display: "flex",
+                                        justifyContent: "space-between",
+                                        alignItems: "center"
+                                    }}
+                                >
+                                    <span>
+                                        {item.title}
+                                        {item.completed ? " ✓" : ""}
+                                    </span>
+
+                                    <span>
+                                        <Button
+                                            style={{ marginRight: "10px" }}
+                                            variant="light"
+                                            onClick={() =>
+                                                this.deleteItem(item.id)
+                                            }
+                                        >
+                                            Delete
                                         </Button>
-                                        <Button variant = "light"
-                                        onClick={() => this.editItem(index)}>
-                                          Edit
+
+                                        <Button
+                                            variant="light"
+                                            onClick={() =>
+                                                this.editItem(item)
+                                            }
+                                        >
+                                            Edit
                                         </Button>
-                                        </span>
-                                    </ListGroup.Item>
-                                  </div>
-                                );
-                            })}
+                                    </span>
+                                </ListGroup.Item>
+                            ))}
                         </ListGroup>
                     </Col>
                 </Row>
@@ -153,5 +233,5 @@ class App extends Component {
         );
     }
 }
-  
+
 export default App;

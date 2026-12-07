@@ -1,0 +1,23 @@
+
+services:
+  backend:
+    build: ./backend
+    container_name: todo-backend
+    ports:
+      - "5000:5000"
+    environment:
+      AWS_REGION: ap-south-1
+    volumes:
+      - ${HOME}/.aws:/root/.aws:ro
+    restart: unless-stopped
+
+  frontend:
+    build: ./Appcode
+    container_name: todo-frontend
+    ports:
+      - "3000:3000"
+    environment:
+      HOST: 0.0.0.0
+    depends_on:
+      - backend
+    restart: unless-stopped
