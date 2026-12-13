@@ -1,8 +1,8 @@
-
 apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: todo-app
+  namespace: todo-app
 spec:
   replicas: 1
   selector:
@@ -15,8 +15,7 @@ spec:
     spec:
       containers:
         - name: todo-app
-          image: prathmeshadmin/todo-app:v1
+          image: todo-frontend:prod
           imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 80
-

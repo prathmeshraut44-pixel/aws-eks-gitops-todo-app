@@ -25,3 +25,7 @@ npm-debug.log*
 # Private keys
 *.pem
 *.key
+<path-to-large-file-or-folder>
+<path-to-large-file-or-folder>
+*.zip
+*.sw*
